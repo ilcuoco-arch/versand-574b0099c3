@@ -66,9 +66,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.5 ui-monospace,Men
 
 <div class="band"><div class="wrap">
   <ol class="steps">
-    <li><b>1. Öffnen</b>„Im Mailprogramm öffnen“ nutzt dein Standard-Mailprogramm. Klappt das nicht, nimm „Outlook (Web)“ oder „Gmail“.</li>
+    <li><b>1. In Outlook öffnen</b>Ein Klick öffnet die fertige Mail in deiner Outlook-App. Ist der Text sehr lang, kopiert die Seite ihn zusätzlich: Steht in der Mail kein Text, einfach Strg+V (Mac: Cmd+V) drücken.</li>
     <li><b>2. Signatur prüfen</b>Die Mails enden ohne Gruß und Signatur. Die setzt dein Mailprogramm mit Logo automatisch darunter. Bitte vorher dort die Anschrift auf Am Leuchtturm 10, 18119 Rostock ändern: Kleering 31 gilt nicht mehr.</li>
-    <li><b>3. Lesebestätigung</b>Falls gewünscht: in Outlook unter Optionen „Lesebestätigung anfordern“ anklicken. Automatisch geht das per Link leider nicht.</li>
+    <li><b>3. Lesebestätigung</b>Falls gewünscht: in der Mail oben unter „Optionen“ das Häkchen „Lesebestätigung anfordern“ setzen.</li>
     <li><b>4. Senden und abhaken</b>Senden, dann hier den Haken setzen. Antworten der Partner bitte an Marcell weiterleiten.</li>
   </ol>
   <nav class="nav"><a href="#sk">SK Luxury: neue Firma und Bank</a><a href="#sa">S.A. Fashion: neue Anschrift</a></nav>
@@ -101,9 +101,10 @@ const q = s => encodeURIComponent(s);
 const crlf = s => s.replace(/\n/g, '\r\n');
 const links = e => ({
   mailto: `mailto:${e.to.join(',')}?subject=${q(e.subject)}&body=${q(crlf(e.body))}`,
-  outlook: `https://outlook.office.com/mail/deeplink/compose?to=${q(e.to.join(','))}&subject=${q(e.subject)}&body=${q(e.body)}`,
-  gmail: `https://mail.google.com/mail/?view=cm&fs=1&to=${q(e.to.join(','))}&su=${q(e.subject)}&body=${q(e.body)}`
+  head: `mailto:${e.to.join(',')}?subject=${q(e.subject)}`
 });
+const WIN = /Windows/i.test(navigator.userAgent);
+const LONG = L => WIN && L.mailto.length > 1900;
 const all = [...DATA.sk, ...DATA.sa];
 const byId = Object.fromEntries(all.map(e => [e.id, e]));
 
@@ -120,9 +121,7 @@ function card(e) {
       <div class="nm">${esc(e.name)}</div>
       <div class="meta">An: ${esc(e.to.join(', '))}<br>${ref}</div>${hint}
       <div class="acts">
-        <a class="btn pri" href="${esc(L.mailto)}">Im Mailprogramm öffnen</a>
-        <a class="btn" href="${esc(L.outlook)}" target="_blank" rel="noopener">Outlook (Web)</a>
-        <a class="btn" href="${esc(L.gmail)}" target="_blank" rel="noopener">Gmail</a>
+        <a class="btn pri" data-open="${e.id}" href="${esc(LONG(L) ? L.head : L.mailto)}">In Outlook öffnen</a>
         <button class="btn" type="button" data-copy="to" data-id="${e.id}">Empfänger kopieren</button>
         <button class="btn" type="button" data-copy="subject" data-id="${e.id}">Betreff kopieren</button>
         <button class="btn" type="button" data-copy="body" data-id="${e.id}">Text kopieren</button>
@@ -148,7 +147,7 @@ let tt;
 function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('on');
-  clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1800);
+  clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 4000);
 }
 
 document.addEventListener('change', ev => {
@@ -161,6 +160,15 @@ document.addEventListener('change', ev => {
 });
 
 document.addEventListener('click', async ev => {
+  const o = ev.target.closest('[data-open]');
+  if (o) {
+    const e = byId[o.dataset.open];
+    if (LONG(links(e))) {
+      try { await navigator.clipboard.writeText(crlf(e.body)); toast('Text kopiert: in der Mail mit Strg+V einfügen'); }
+      catch (err) { toast('Bitte „Text kopieren“ drücken und in die Mail einfügen'); }
+    }
+    return;
+  }
   const b = ev.target.closest('[data-copy]'); if (!b) return;
   const e = byId[b.dataset.id];
   const val = b.dataset.copy === 'to' ? e.to.join(', ') : e[b.dataset.copy];
